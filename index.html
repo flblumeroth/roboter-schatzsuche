@@ -156,25 +156,25 @@ const DEFAULT_RADIUS = 15; // Meter
 
 const DEFAULT_STATIONS = [
   {name:"Modul 1: Binär-Chip",
-   riddle:"AUFGABE: Knackt den Binärcode!\n\nDer Code lautet:  1 0 1\n\nSo geht's: Die 3 Stellen sind\n4, 2 und 1 wert.\nRechnet:  1×4 + 0×2 + 1×1 = ?\n\n👉 Tippt die Zahl unten ein.",
+   riddle:"AUFGABE: Knackt den Binärcode!\n\nDer Geheim-Code lautet:\n\n  1   0   1\n [4] [2] [1]\n\nSo geht's: Unter jeder Ziffer\nsteht ihr Wert. Zählt die Werte\nzusammen, wo eine 1 steht:\n1×4 + 0×2 + 1×1 = ?\n\n👉 Tippt das Ergebnis ein (eine Zahl).",
    answers:["5","fuenf"], letter:"R"},
   {name:"Modul 2: Eingabe-Einheit",
-   riddle:"AUFGABE: Erratet den Gegenstand!\n\nIch habe viele Tasten,\naber keine einzige Tür.\nIch habe eine Leertaste,\naber keinen Weltraum.\nMan findet mich am Computer.\n\n👉 Tippt den Namen des\nGegenstands unten ein.",
-   answers:["tastatur","die tastatur","eine tastatur","keyboard"], letter:"O"},
+   riddle:"AUFGABE: Erratet den Gegenstand!\n\nIch gehöre zu jedem Computer.\nIch habe über 100 Tasten –\nmit Buchstaben, Zahlen und Zeichen.\nWenn ihr auf mich tippt,\nerscheint Text auf dem Bildschirm.\n\n👉 Tippt den Namen des\nGegenstands ein.",
+   answers:["tastatur","die tastatur","eine tastatur","computertastatur","keyboard"], letter:"O"},
   {name:"Modul 3: Turbo-Prozessor",
-   riddle:"AUFGABE: Findet die nächste Zahl!\n\nJede Zahl ist DOPPELT so groß\nwie die Zahl davor:\n\n3 → 6 → 12 → 24 → ?\n\n👉 Tippt die Zahl ein,\ndie als Nächstes kommt.",
+   riddle:"AUFGABE: Findet die nächste Zahl!\n\nRegel: Jede Zahl ist DOPPELT\nso groß wie die Zahl davor.\n\n3 → 6 → 12 → 24 → ?\n\n👉 Tippt die Zahl ein,\ndie als Nächstes kommt.",
    answers:["48"], letter:"B"},
   {name:"Modul 4: Energie-Zelle",
    riddle:"AUFGABE: Erratet, was gesucht ist!\n\nOhne mich bleibt jeder Roboter\nstumm und still.\nIch stecke voller Strom –\ndoch irgendwann bin ich leer\nund muss aufgeladen werden.\n\n👉 Tippt das gesuchte Wort ein\n(etwas, das Strom liefert).",
    answers:["batterie","akku","die batterie","der akku","eine batterie","ein akku"], letter:"O"},
   {name:"Modul 5: Fehler-Scanner",
-   riddle:"AUFGABE: Erratet das Wort!\n\nSo nennt man einen FEHLER\nin einem Computerprogramm.\nDas Wort ist Englisch,\nhat nur 3 Buchstaben und\nbedeutet übersetzt 'Käfer'.\n\n👉 Tippt das englische Wort ein.",
+   riddle:"AUFGABE: Findet das englische Wort!\n\nWenn ein Computerprogramm einen\nFEHLER hat, sagen Programmierer:\n'Da ist ein ... im Programm!'\n\nDas englische Wort hat 3 Buchstaben\nund heißt auf Deutsch 'Käfer'.\n\n👉 Tippt das englische Wort ein.",
    answers:["bug","kaefer","der bug","ein bug","computerkaefer"], letter:"T"},
   {name:"Modul 6: Geheim-Code",
-   riddle:"AUFGABE: Entschlüsselt die Nachricht!\n\nGeheimtext:  S P C P U F S\n\nSo geht's: Geht bei JEDEM Buchstaben\nim Alphabet EINEN Schritt zurück.\nAus S wird R.\nAus P wird O.\nMacht so weiter bis zum Ende!\n\n👉 Tippt das entschlüsselte Wort ein.",
+   riddle:"AUFGABE: Entschlüsselt die Nachricht!\n\nGeheimtext:  S P C P U F S\n\nSo geht's: Nehmt für jeden Buchstaben\nden Buchstaben, der im Alphabet\nDAVOR kommt:\nAus S wird R. Aus P wird O.\n\nAlphabet zum Abzählen:\nA B C D E F G H I J K L M\nN O P Q R S T U V W X Y Z\n\n👉 Tippt das Lösungswort ein.",
    answers:["roboter"], letter:"E"},
   {name:"Modul 7: Antriebs-Rechner",
-   riddle:"AUFGABE: Rechnet aus, wie weit\nder mBot Ranger fährt!\n\nEr schafft 4 Meter pro Sekunde\nund fährt 8 Sekunden lang.\n\nRechnet:  4 × 8 = ?\n\n👉 Tippt die Zahl unten ein\n(nur die Zahl, ohne 'Meter').",
+   riddle:"AUFGABE: Rechnet aus, wie weit\nder mBot Ranger fährt!\n\nEr fährt in jeder Sekunde 4 Meter.\nEr fährt 8 Sekunden lang.\n\nRechnet:  4 × 8 = ?\n\n👉 Tippt nur die Zahl ein\n(ohne das Wort 'Meter').",
    answers:["32","32 meter","32m"], letter:"R"},
 ];
 
@@ -193,14 +193,33 @@ function load(key, fallback){
 }
 
 /* ---------- Konfiguration ---------- */
+const CONFIG_VERSION = 4; // bei neuen Rätseltexten erhöhen
+
 function freshConfig(){
   return {
+    v: CONFIG_VERSION,
     pin: DEFAULT_PIN,
     radius: DEFAULT_RADIUS,
     stations: DEFAULT_STATIONS.map(s => ({...s, lat:null, lon:null}))
   };
 }
 let config = load("rb_config", null);
+
+// Alte gespeicherte Rätseltexte automatisch aktualisieren
+// (GPS-Positionen, PIN und Radius bleiben erhalten)
+function migrateConfig(c){
+  if(!c || c.v === CONFIG_VERSION) return c;
+  const old = Array.isArray(c.stations) ? c.stations : [];
+  c.stations = DEFAULT_STATIONS.map((s, i) => ({
+    ...s,
+    lat: old[i] && old[i].lat != null ? old[i].lat : null,
+    lon: old[i] && old[i].lon != null ? old[i].lon : null
+  }));
+  c.v = CONFIG_VERSION;
+  save("rb_config", c);
+  return c;
+}
+config = migrateConfig(config);
 
 // Konfiguration aus URL-Link übernehmen (#cfg=...)
 (function importFromHash(){
@@ -209,7 +228,7 @@ let config = load("rb_config", null);
   try{
     const json = decodeURIComponent(escape(atob(decodeURIComponent(m[1]))));
     const c = JSON.parse(json);
-    if(c && Array.isArray(c.stations)){ config = c; save("rb_config", config); }
+    if(c && Array.isArray(c.stations)){ c.v = CONFIG_VERSION; config = c; save("rb_config", config); }
     history.replaceState(null,"",location.pathname);
   }catch(e){ /* ungültiger Link – ignorieren */ }
 })();
