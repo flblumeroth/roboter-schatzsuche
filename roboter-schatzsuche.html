@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Roboter-Mission · mBot Ranger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#E9EEF4; --card:#FFFFFF; --ink:#1B2733; --ink-soft:#5B6B7A;
+    --led:#0E86C8; --led-dark:#0B5E8C; --volt:#F2A916; --ok:#2FA36B;
+    --line:#C9D6E2; --screen:#12202E; --screen-glow:#4FD8FF;
+    --radius:14px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:'Nunito',system-ui,sans-serif; font-size:17px; line-height:1.45;
+    background-image:
+      linear-gradient(rgba(14,134,200,.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(14,134,200,.06) 1px, transparent 1px);
+    background-size:26px 26px;
+    min-height:100vh;
+  }
+  .wrap{max-width:440px;margin:0 auto;padding:16px 16px 40px;}
+  h1,h2,.type{font-family:'Chakra Petch',monospace;font-weight:700;letter-spacing:.5px;}
+  h1{font-size:25px;margin:6px 0 2px;}
+  h2{font-size:19px;margin:0 0 8px;}
+  .eyebrow{
+    display:inline-block;font-family:'Chakra Petch',monospace;font-size:12px;font-weight:700;
+    color:var(--led-dark);border:1.5px solid var(--led);padding:2px 10px;border-radius:4px;
+    margin-bottom:8px;text-transform:uppercase;letter-spacing:1.5px;background:rgba(14,134,200,.07);
+  }
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px;margin:12px 0;box-shadow:0 2px 0 rgba(27,39,51,.06);
+  }
+  button{
+    font-family:'Nunito',sans-serif;font-weight:900;font-size:17px;
+    border:none;border-radius:12px;padding:14px 18px;width:100%;
+    background:var(--led);color:#fff;cursor:pointer;margin-top:10px;
+  }
+  button:active{transform:scale(.98);}
+  button.secondary{background:transparent;color:var(--led-dark);border:2px solid var(--led);}
+  button.small{width:auto;padding:8px 14px;font-size:14px;margin-top:6px;}
+  button.danger{background:#C0492E;}
+  button:disabled{opacity:.45;}
+  input,textarea{
+    width:100%;font-family:'Nunito';font-size:16px;padding:11px 12px;
+    border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);
+    margin-top:6px;
+  }
+  textarea{min-height:70px;}
+  label{font-weight:700;font-size:14px;color:var(--ink-soft);display:block;margin-top:10px;}
+  .hidden{display:none !important;}
+  .muted{color:var(--ink-soft);font-size:14px;}
+  .row{display:flex;gap:10px;align-items:center;}
+  .row>*{flex:1;}
+
+  /* Sensor display — the signature element: a glowing robot sensor screen */
+  .dial{
+    position:relative;width:230px;height:230px;margin:14px auto 6px;
+    border-radius:50%;background:var(--screen);border:3px solid var(--led-dark);
+    display:flex;align-items:center;justify-content:center;flex-direction:column;
+    box-shadow:inset 0 0 24px rgba(79,216,255,.25), 0 3px 0 rgba(27,39,51,.15);
+  }
+  .dial::after{ /* scan ring */
+    content:"";position:absolute;inset:12px;border-radius:50%;
+    border:1.5px dashed rgba(79,216,255,.4);
+  }
+  .dial .dist{
+    font-family:'Chakra Petch';font-size:46px;line-height:1;color:var(--screen-glow);
+    text-shadow:0 0 12px rgba(79,216,255,.7);
+  }
+  .dial .unit{font-size:12px;color:rgba(79,216,255,.7);font-weight:700;letter-spacing:3px;font-family:'Chakra Petch';}
+  .dial .arrow{
+    position:absolute;top:-16px;left:50%;width:0;height:0;margin-left:-11px;
+    border-left:11px solid transparent;border-right:11px solid transparent;
+    border-bottom:20px solid var(--volt);
+    transform-origin:50% 131px; transition:transform .25s ease;
+    filter:drop-shadow(0 0 4px rgba(242,169,22,.6));
+  }
+  .temp{
+    text-align:center;font-family:'Chakra Petch';font-weight:700;font-size:18px;margin:4px 0 0;
+    min-height:26px;
+  }
+  .temp.hot{color:#C0492E;} .temp.cold{color:var(--led-dark);}
+  .accuracy{text-align:center;font-size:12px;color:var(--ink-soft);}
+
+  /* Stamp animation */
+  .stamp{
+    position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    pointer-events:none;z-index:50;
+  }
+  .stamp span{
+    font-family:'Chakra Petch';font-weight:700;font-size:30px;color:var(--ok);
+    border:5px solid var(--ok);padding:12px 22px;border-radius:10px;
+    transform:rotate(-6deg) scale(3);opacity:0;background:rgba(255,255,255,.92);
+    text-transform:uppercase;letter-spacing:1px;
+  }
+  .stamp.go span{animation:slam .55s cubic-bezier(.2,1.4,.4,1) forwards;}
+  @keyframes slam{to{transform:rotate(-3deg) scale(1);opacity:1;}}
+  @media (prefers-reduced-motion:reduce){
+    .stamp.go span{animation:none;transform:rotate(-3deg) scale(1);opacity:1;}
+    .dial .arrow{transition:none;}
+  }
+
+  .progress{display:flex;gap:6px;margin:10px 0;}
+  .progress i{flex:1;height:8px;border-radius:4px;background:var(--line);}
+  .progress i.done{background:var(--ok);}
+  .progress i.now{background:var(--volt);}
+
+  .code-letters{display:flex;gap:6px;justify-content:center;margin:10px 0;}
+  .code-letters b{
+    width:38px;height:46px;border:2px dashed var(--line);border-radius:8px;
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Chakra Petch';font-size:24px;background:#fff;
+  }
+  .code-letters b.got{border-style:solid;border-color:var(--ok);color:var(--ok);}
+
+  .station-item{border-bottom:1px dashed var(--line);padding:10px 0;}
+  .station-item:last-child{border-bottom:none;}
+  .pill{display:inline-block;font-size:12px;font-weight:900;padding:3px 10px;border-radius:20px;background:var(--line);}
+  .pill.set{background:var(--ok);color:#fff;}
+  .footer-link{
+    text-align:center;margin-top:26px;font-size:13px;color:var(--ink-soft);
+    text-decoration:underline;cursor:pointer;
+  }
+  .big-emoji{font-size:56px;text-align:center;margin:8px 0;}
+  .riddle-box{
+    background:#fff;border:1.5px solid var(--line);border-left:6px solid var(--volt);
+    border-radius:10px;padding:14px;font-size:18px;margin:10px 0;white-space:pre-wrap;
+    font-family:'Chakra Petch';
+  }
+  .feedback{min-height:24px;font-weight:900;text-align:center;margin-top:8px;}
+  .feedback.ok{color:var(--ok);} .feedback.no{color:#C0492E;}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div class="stamp" id="stamp"><span id="stampText">MODUL GEFUNDEN</span></div>
+
+<script>
+"use strict";
+/* ============================================================
+   Roboter-Schatzsuche — Einzeldatei-Web-App
+   Modi: Techniker-Modus (Einrichtung) & Missions-Modus (Spiel)
+   ============================================================ */
+
+const FINAL_CODE = "ROBOTER"; // 7 Stationen -> 7 Buchstaben
+const DEFAULT_PIN = "1111";
+const DEFAULT_RADIUS = 15; // Meter
+
+const DEFAULT_STATIONS = [
+  {name:"Modul 1: Binär-Chip",
+   riddle:"AUFGABE: Knackt den Binärcode!\n\nDer Code lautet:  1 0 1\n\nSo geht's: Die 3 Stellen sind\n4, 2 und 1 wert.\nRechnet:  1×4 + 0×2 + 1×1 = ?\n\n👉 Tippt die Zahl unten ein.",
+   answers:["5","fuenf"], letter:"R"},
+  {name:"Modul 2: Eingabe-Einheit",
+   riddle:"AUFGABE: Erratet den Gegenstand!\n\nIch habe viele Tasten,\naber keine einzige Tür.\nIch habe eine Leertaste,\naber keinen Weltraum.\nMan findet mich am Computer.\n\n👉 Tippt den Namen des\nGegenstands unten ein.",
+   answers:["tastatur","die tastatur","eine tastatur","keyboard"], letter:"O"},
+  {name:"Modul 3: Turbo-Prozessor",
+   riddle:"AUFGABE: Findet die nächste Zahl!\n\nJede Zahl ist DOPPELT so groß\nwie die Zahl davor:\n\n3 → 6 → 12 → 24 → ?\n\n👉 Tippt die Zahl ein,\ndie als Nächstes kommt.",
+   answers:["48"], letter:"B"},
+  {name:"Modul 4: Energie-Zelle",
+   riddle:"AUFGABE: Erratet, was gesucht ist!\n\nOhne mich bleibt jeder Roboter\nstumm und still.\nIch stecke voller Strom –\ndoch irgendwann bin ich leer\nund muss aufgeladen werden.\n\n👉 Tippt das gesuchte Wort ein\n(etwas, das Strom liefert).",
+   answers:["batterie","akku","die batterie","der akku","eine batterie","ein akku"], letter:"O"},
+  {name:"Modul 5: Fehler-Scanner",
+   riddle:"AUFGABE: Erratet das Wort!\n\nSo nennt man einen FEHLER\nin einem Computerprogramm.\nDas Wort ist Englisch,\nhat nur 3 Buchstaben und\nbedeutet übersetzt 'Käfer'.\n\n👉 Tippt das englische Wort ein.",
+   answers:["bug","kaefer","der bug","ein bug","computerkaefer"], letter:"T"},
+  {name:"Modul 6: Geheim-Code",
+   riddle:"AUFGABE: Entschlüsselt die Nachricht!\n\nGeheimtext:  S P C P U F S\n\nSo geht's: Geht bei JEDEM Buchstaben\nim Alphabet EINEN Schritt zurück.\nAus S wird R.\nAus P wird O.\nMacht so weiter bis zum Ende!\n\n👉 Tippt das entschlüsselte Wort ein.",
+   answers:["roboter"], letter:"E"},
+  {name:"Modul 7: Antriebs-Rechner",
+   riddle:"AUFGABE: Rechnet aus, wie weit\nder mBot Ranger fährt!\n\nEr schafft 4 Meter pro Sekunde\nund fährt 8 Sekunden lang.\n\nRechnet:  4 × 8 = ?\n\n👉 Tippt die Zahl unten ein\n(nur die Zahl, ohne 'Meter').",
+   answers:["32","32 meter","32m"], letter:"R"},
+];
+
+/* ---------- Speicher (localStorage mit Fallback) ---------- */
+let memStore = {};
+function save(key, val){
+  try{ localStorage.setItem(key, JSON.stringify(val)); }
+  catch(e){ memStore[key] = val; }
+}
+function load(key, fallback){
+  try{
+    const raw = localStorage.getItem(key);
+    if(raw !== null) return JSON.parse(raw);
+  }catch(e){ if(key in memStore) return memStore[key]; }
+  return fallback;
+}
+
+/* ---------- Konfiguration ---------- */
+function freshConfig(){
+  return {
+    pin: DEFAULT_PIN,
+    radius: DEFAULT_RADIUS,
+    stations: DEFAULT_STATIONS.map(s => ({...s, lat:null, lon:null}))
+  };
+}
+let config = load("rb_config", null);
+
+// Konfiguration aus URL-Link übernehmen (#cfg=...)
+(function importFromHash(){
+  const m = location.hash.match(/#cfg=(.+)/);
+  if(!m) return;
+  try{
+    const json = decodeURIComponent(escape(atob(decodeURIComponent(m[1]))));
+    const c = JSON.parse(json);
+    if(c && Array.isArray(c.stations)){ config = c; save("rb_config", config); }
+    history.replaceState(null,"",location.pathname);
+  }catch(e){ /* ungültiger Link – ignorieren */ }
+})();
+if(!config) config = freshConfig();
+
+let game = load("rb_game", {station:0, letters:[], finished:false});
+
+/* ---------- GPS & Kompass ---------- */
+let watchId = null, lastPos = null, lastDist = null, heading = null;
+
+function haversine(lat1, lon1, lat2, lon2){
+  const R = 6371000, toRad = d => d*Math.PI/180;
+  const dLat = toRad(lat2-lat1), dLon = toRad(lon2-lon1);
+  const a = Math.sin(dLat/2)**2 +
+            Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.sqrt(a));
+}
+function bearing(lat1, lon1, lat2, lon2){
+  const toRad = d => d*Math.PI/180, toDeg = r => r*180/Math.PI;
+  const y = Math.sin(toRad(lon2-lon1))*Math.cos(toRad(lat2));
+  const x = Math.cos(toRad(lat1))*Math.sin(toRad(lat2)) -
+            Math.sin(toRad(lat1))*Math.cos(toRad(lat2))*Math.cos(toRad(lon2-lon1));
+  return (toDeg(Math.atan2(y,x))+360)%360;
+}
+function startWatch(onPos, onErr){
+  stopWatch();
+  if(!navigator.geolocation){ onErr("Kein GPS in diesem Browser verfügbar."); return; }
+  watchId = navigator.geolocation.watchPosition(
+    p => { lastPos = p; onPos(p); },
+    e => onErr(e.code===1 ? "Bitte Standortzugriff erlauben (Safari fragt oben nach)." : "GPS-Signal wird gesucht …"),
+    {enableHighAccuracy:true, maximumAge:2000, timeout:15000}
+  );
+}
+function stopWatch(){
+  if(watchId !== null && navigator.geolocation){ navigator.geolocation.clearWatch(watchId); watchId = null; }
+}
+function enableCompass(){
+  const handler = e => {
+    if(typeof e.webkitCompassHeading === "number") heading = e.webkitCompassHeading;
+    else if(e.absolute && typeof e.alpha === "number") heading = 360 - e.alpha;
+  };
+  if(typeof DeviceOrientationEvent !== "undefined" &&
+     typeof DeviceOrientationEvent.requestPermission === "function"){
+    DeviceOrientationEvent.requestPermission()
+      .then(state => { if(state === "granted")
+        window.addEventListener("deviceorientation", handler, true); })
+      .catch(()=>{});
+  }else{
+    window.addEventListener("deviceorientationabsolute", handler, true);
+    window.addEventListener("deviceorientation", handler, true);
+  }
+}
+
+/* ---------- Antwort-Normalisierung ---------- */
+function norm(s){
+  return (s||"").toLowerCase().trim()
+    .replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss")
+    .replace(/[^a-z0-9 ]/g,"").replace(/\s+/g," ");
+}
+function isCorrect(input, answers){
+  const n = norm(input);
+  return answers.some(a => norm(a) === n);
+}
+
+/* ---------- Mini-Renderer ---------- */
+const app = document.getElementById("app");
+function el(html){
+  const t = document.createElement("template");
+  t.innerHTML = html.trim();
+  return t.content.firstChild;
+}
+function render(node){ stopWatch(); app.innerHTML=""; app.appendChild(node); window.scrollTo(0,0); }
+function stampShow(text){
+  const s = document.getElementById("stamp");
+  document.getElementById("stampText").textContent = text;
+  s.classList.remove("go"); void s.offsetWidth; s.classList.add("go");
+  setTimeout(()=>s.classList.remove("go"), 1800);
+}
+function esc(s){ return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+/* ============================================================
+   ANSICHTEN
+   ============================================================ */
+
+/* ---------- Start ---------- */
+function viewHome(){
+  const ready = config.stations.every(s => s.lat !== null);
+  const node = el(`
+    <div>
+      <div style="text-align:center">
+        <span class="eyebrow">⚡ Systemstart</span>
+        <h1>🤖 Roboter-Mission</h1>
+        <p class="muted type">Einsatz 2026-07 · Operation mBot Ranger</p>
+      </div>
+      <div class="card">
+        <h2>Missions-Auftrag</h2>
+        <p>Alarm! Der mBot Ranger hat seine <b>7 Energiemodule</b> verloren – ohne sie kann er nicht fahren. Euer Handy ist jetzt ein Roboter-Sensor: Spürt alle Module auf und schaltet sie mit Technik-Rätseln frei!</p>
+        <button id="btnPlay" ${ready ? "" : "disabled"}>⚡ Mission starten</button>
+        ${ready ? "" : `<p class="muted" style="margin-top:8px">⚠️ Noch nicht alle Module sind platziert. Zuerst in den Techniker-Modus.</p>`}
+        ${game.station > 0 && !game.finished ? `<button id="btnResume" class="secondary">▶︎ Weiterspielen (Modul ${game.station+1})</button>` : ""}
+      </div>
+      <div class="footer-link" id="btnLeader">🔧 Techniker-Modus (Einrichtung)</div>
+    </div>`);
+  node.querySelector("#btnPlay").onclick = () => {
+    game = {station:0, letters:[], finished:false}; save("rb_game", game);
+    enableCompass(); viewBriefing();
+  };
+  const r = node.querySelector("#btnResume");
+  if(r) r.onclick = () => { enableCompass(); viewNavigate(); };
+  node.querySelector("#btnLeader").onclick = viewPinPrompt;
+  render(node);
+}
+
+/* ---------- Briefing ---------- */
+function viewBriefing(){
+  const node = el(`
+    <div>
+      <div class="big-emoji">🛠️</div>
+      <div class="card">
+        <h2 class="type">System-Briefing</h2>
+        <p>Willkommen, Robotik-Team! Euer Handy ist euer <b>Ortungs-Sensor</b>: Er zeigt euch, wie weit das nächste Energiemodul entfernt ist.</p>
+        <p>🔥 Wird die Zahl <b>kleiner</b> → ihr werdet <b>wärmer</b>!<br>
+           🧊 Wird sie <b>größer</b> → falsche Richtung!</p>
+        <p>Am Ziel aktiviert sich automatisch das Modul-Terminal mit einem Rätsel. Jede richtige Antwort lädt einen Buchstaben des Startcodes hoch.</p>
+        <button id="go">Sensor aktivieren! 🚀</button>
+      </div>
+    </div>`);
+  node.querySelector("#go").onclick = viewNavigate;
+  render(node);
+}
+
+/* ---------- Navigation zur Station ---------- */
+function viewNavigate(){
+  if(game.station >= config.stations.length){ viewFinish(); return; }
+  const s = config.stations[game.station];
+  const node = el(`
+    <div>
+      <div class="progress">${config.stations.map((_,i)=>
+        `<i class="${i<game.station?"done":i===game.station?"now":""}"></i>`).join("")}</div>
+      <h2 class="type">📡 ${esc(s.name)}</h2>
+      <div class="dial">
+        <div class="arrow" id="arrow"></div>
+        <div class="dist" id="dist">···</div>
+        <div class="unit">METER</div>
+      </div>
+      <p class="temp" id="temp"></p>
+      <p class="accuracy" id="acc">GPS wird gesucht …</p>
+      <div class="card">
+        <p class="muted">Lauft in die Richtung, in der die Zahl kleiner wird. Bei unter <b>${config.radius} m</b> aktiviert sich das Modul automatisch!</p>
+      </div>
+      <div class="footer-link" id="override">🔧 Techniker: Modul manuell aktivieren</div>
+    </div>`);
+  render(node);
+  enableCompass();
+
+  const distEl = node.querySelector("#dist"),
+        tempEl = node.querySelector("#temp"),
+        accEl  = node.querySelector("#acc"),
+        arrow  = node.querySelector("#arrow");
+  let unlocked = false;
+  lastDist = null;
+
+  node.querySelector("#override").onclick = () => {
+    const pin = prompt("Techniker-PIN:");
+    if(pin === config.pin){ unlocked = true; stampShow("MODUL AKTIVIERT"); setTimeout(viewRiddle, 900); }
+    else if(pin !== null) alert("Falsche PIN.");
+  };
+
+  startWatch(p => {
+    const d = haversine(p.coords.latitude, p.coords.longitude, s.lat, s.lon);
+    distEl.textContent = d < 1000 ? Math.round(d) : (d/1000).toFixed(1)+" k";
+    accEl.textContent = "GPS-Genauigkeit: ±" + Math.round(p.coords.accuracy) + " m";
+    if(lastDist !== null){
+      const diff = lastDist - d;
+      if(diff > 1){ tempEl.textContent = "🔥 Wärmer!"; tempEl.className = "temp hot"; }
+      else if(diff < -1){ tempEl.textContent = "🧊 Kälter!"; tempEl.className = "temp cold"; }
+    }
+    lastDist = d;
+    if(heading !== null){
+      const b = bearing(p.coords.latitude, p.coords.longitude, s.lat, s.lon);
+      arrow.style.transform = "rotate(" + ((b - heading + 360) % 360) + "deg)";
+      arrow.style.opacity = 1;
+    } else arrow.style.opacity = .25;
+    if(!unlocked && d <= config.radius && p.coords.accuracy <= 35){
+      unlocked = true;
+      stampShow("MODUL AKTIVIERT");
+      setTimeout(viewRiddle, 900);
+    }
+  }, msg => { accEl.textContent = msg; });
+}
+
+/* ---------- Rätsel ---------- */
+function viewRiddle(){
+  const s = config.stations[game.station];
+  const node = el(`
+    <div>
+      <div class="big-emoji">⚙️</div>
+      <h2 class="type">${esc(s.name)}</h2>
+      <div class="riddle-box">${esc(s.riddle)}</div>
+      <p class="muted" style="text-align:center;margin:6px 0 0">Antwort in das Feld tippen, dann auf den blauen Knopf drücken:</p>
+      <input id="answer" placeholder="Hier die Antwort eintippen …" autocomplete="off">
+      <div class="feedback" id="fb"></div>
+      <button id="check">Antwort hochladen</button>
+      <div class="footer-link" id="skip">🔧 Techniker: Rätsel überspringen</div>
+    </div>`);
+  render(node);
+  const fb = node.querySelector("#fb");
+  const solve = () => {
+    game.letters.push(s.letter);
+    game.station++;
+    save("rb_game", game);
+    stampShow("MODUL GELADEN!");
+    setTimeout(viewLetter, 900);
+  };
+  node.querySelector("#check").onclick = () => {
+    const v = node.querySelector("#answer").value;
+    if(isCorrect(v, s.answers)){ fb.textContent = "✅ Richtig, Robotik-Team!"; fb.className = "feedback ok"; setTimeout(solve, 500); }
+    else{ fb.textContent = "❌ Fehler im System. Beratet euch!"; fb.className = "feedback no"; }
+  };
+  node.querySelector("#skip").onclick = () => {
+    const pin = prompt("Techniker-PIN:");
+    if(pin === config.pin) solve();
+    else if(pin !== null) alert("Falsche PIN.");
+  };
+}
+
+/* ---------- Buchstabe erhalten ---------- */
+function viewLetter(){
+  const total = config.stations.length;
+  const node = el(`
+    <div>
+      <div class="big-emoji">🔋</div>
+      <div class="card" style="text-align:center">
+        <h2 class="type">Code-Baustein hochgeladen!</h2>
+        <div class="code-letters">${config.stations.map((st,i)=>
+          `<b class="${i < game.letters.length ? "got" : ""}">${i < game.letters.length ? st.letter : "?"}</b>`).join("")}</div>
+        <p class="muted">${game.letters.length} von ${total} Bausteinen gesammelt</p>
+        <button id="next">${game.station >= total ? "🏆 Startcode eingeben!" : "📡 Nächstes Modul orten"}</button>
+      </div>
+    </div>`);
+  node.querySelector("#next").onclick = viewNavigate;
+  render(node);
+}
+
+/* ---------- Finale ---------- */
+function viewFinish(){
+  game.finished = true; save("rb_game", game);
+  const node = el(`
+    <div style="text-align:center">
+      <div class="big-emoji">🤖🎉</div>
+      <span class="eyebrow">Mission erfüllt</span>
+      <h1>Startcode komplett!</h1>
+      <div class="card">
+        <div class="code-letters">${FINAL_CODE.split("").map(l=>`<b class="got">${l}</b>`).join("")}</div>
+        <p>Sagt dem Spielleiter das Codewort <b class="type">${FINAL_CODE}</b> – dann startet der mBot Ranger und der Schatz gehört euch! 🏆</p>
+        <p class="type" style="color:var(--led-dark)">Glückwunsch, Robotik-Profis – alle Systeme laufen!</p>
+      </div>
+      <div class="footer-link" id="home">Zurück zum Start</div>
+    </div>`);
+  node.querySelector("#home").onclick = viewHome;
+  render(node);
+  stampShow("SYSTEM KOMPLETT!");
+}
+
+/* ============================================================
+   TECHNIKER-MODUS
+   ============================================================ */
+function viewPinPrompt(){
+  const pin = prompt("Techniker-PIN eingeben (Standard: 1111):");
+  if(pin === config.pin) viewSetup();
+  else if(pin !== null) alert("Falsche PIN.");
+}
+
+function viewSetup(){
+  const node = el(`
+    <div>
+      <span class="eyebrow">Techniker-Modus</span>
+      <h1>Einrichtung</h1>
+      <p class="muted">Lauf die Strecke ab und speichere an jedem Versteck die Position. Rätsel kannst du antippen und ändern.</p>
+      <div class="card" id="list"></div>
+      <div class="card">
+        <label>Auslöse-Radius (Meter)</label>
+        <input id="radius" type="number" value="${config.radius}" min="8" max="60">
+        <label>Techniker-PIN</label>
+        <input id="pin" value="${esc(config.pin)}">
+        <button id="saveMeta" class="small secondary">Speichern</button>
+      </div>
+      <div class="card">
+        <h2 class="type">📲 Auf Kinder-Handy übertragen</h2>
+        <p class="muted">Erzeugt einen Link mit allen Modulen. Per AirDrop/WhatsApp ans Spiel-Handy schicken und dort öffnen.</p>
+        <button id="share" class="secondary">Link kopieren</button>
+      </div>
+      <button id="reset" class="danger">Spielstand zurücksetzen</button>
+      <div class="footer-link" id="back">← Zurück zum Start</div>
+    </div>`);
+
+  const list = node.querySelector("#list");
+  config.stations.forEach((s, i) => {
+    const item = el(`
+      <div class="station-item">
+        <div class="row">
+          <div><b>${esc(s.name)}</b><br>
+            <span class="pill ${s.lat !== null ? "set" : ""}">${s.lat !== null ? "📍 gespeichert" : "noch offen"}</span>
+          </div>
+        </div>
+        <button class="small" data-act="pos">📍 Position hier speichern</button>
+        <button class="small secondary" data-act="edit">✏️ Rätsel bearbeiten</button>
+        <div class="hidden" data-editor>
+          <label>Name</label><input data-f="name" value="${esc(s.name)}">
+          <label>Rätseltext</label><textarea data-f="riddle">${esc(s.riddle)}</textarea>
+          <label>Richtige Antworten (mit Komma trennen)</label>
+          <input data-f="answers" value="${esc(s.answers.join(", "))}">
+          <button class="small" data-act="saveEdit">Speichern</button>
+        </div>
+      </div>`);
+    item.querySelector('[data-act="pos"]').onclick = ev => {
+      const btn = ev.target; btn.textContent = "⏳ GPS wird geortet …"; btn.disabled = true;
+      navigator.geolocation.getCurrentPosition(p => {
+        s.lat = p.coords.latitude; s.lon = p.coords.longitude;
+        save("rb_config", config);
+        btn.textContent = "✅ Gespeichert (±" + Math.round(p.coords.accuracy) + " m)";
+        item.querySelector(".pill").className = "pill set";
+        item.querySelector(".pill").textContent = "📍 gespeichert";
+        setTimeout(()=>{ btn.textContent = "📍 Position hier speichern"; btn.disabled = false; }, 2000);
+      }, () => {
+        btn.textContent = "❌ Kein GPS – Standort erlauben?"; btn.disabled = false;
+      }, {enableHighAccuracy:true, timeout:15000});
+    };
+    item.querySelector('[data-act="edit"]').onclick = () =>
+      item.querySelector("[data-editor]").classList.toggle("hidden");
+    item.querySelector('[data-act="saveEdit"]').onclick = () => {
+      s.name = item.querySelector('[data-f="name"]').value || s.name;
+      s.riddle = item.querySelector('[data-f="riddle"]').value || s.riddle;
+      const ans = item.querySelector('[data-f="answers"]').value.split(",").map(a=>a.trim()).filter(Boolean);
+      if(ans.length) s.answers = ans;
+      save("rb_config", config);
+      item.querySelector("[data-editor]").classList.add("hidden");
+      item.querySelector("b").textContent = s.name;
+    };
+    list.appendChild(item);
+  });
+
+  node.querySelector("#saveMeta").onclick = ev => {
+    const r = parseInt(node.querySelector("#radius").value, 10);
+    if(r >= 8 && r <= 60) config.radius = r;
+    const p = node.querySelector("#pin").value.trim();
+    if(p) config.pin = p;
+    save("rb_config", config);
+    ev.target.textContent = "✅ Gespeichert"; setTimeout(()=>ev.target.textContent="Speichern", 1500);
+  };
+  node.querySelector("#share").onclick = ev => {
+    const json = JSON.stringify(config);
+    const link = location.origin + location.pathname + "#cfg=" +
+      encodeURIComponent(btoa(unescape(encodeURIComponent(json))));
+    const done = ok => { ev.target.textContent = ok ? "✅ Link kopiert!" : "Link unten markieren & kopieren";
+      if(!ok) prompt("Link manuell kopieren:", link);
+      setTimeout(()=>ev.target.textContent="Link kopieren", 2500); };
+    if(navigator.clipboard && navigator.clipboard.writeText)
+      navigator.clipboard.writeText(link).then(()=>done(true), ()=>done(false));
+    else done(false);
+  };
+  node.querySelector("#reset").onclick = () => {
+    if(confirm("Spielstand wirklich zurücksetzen? (Module bleiben erhalten)")){
+      game = {station:0, letters:[], finished:false}; save("rb_game", game);
+      alert("Spielstand zurückgesetzt.");
+    }
+  };
+  node.querySelector("#back").onclick = viewHome;
+  render(node);
+}
+
+/* ---------- Start ---------- */
+viewHome();
+</script>
+</body>
+</html>
